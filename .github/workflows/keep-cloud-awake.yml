@@ -1,12 +1,13 @@
-# Supabase pauses free projects after about a week with no activity, which
-# switches off sign-in, cloud maps and short links. This opens the database
-# once a week to keep it awake. If the run fails, GitHub emails the repo
-# owner: the project has probably been paused and needs restoring in Supabase.
+# Supabase pauses free projects that get too little database use over a week,
+# which switches off sign-in, cloud maps and short links. Its guide says a few
+# requests a day is enough, so this opens the database four times a day.
+# If a run fails, GitHub emails the repo owner: the project has probably been
+# paused and needs restoring in Supabase.
 name: Keep cloud maps awake
 
 on:
   schedule:
-    - cron: '17 21 * * 0' # Mondays about 8am Melbourne time
+    - cron: '17 */6 * * *' # every 6 hours
   workflow_dispatch:
 
 permissions:
@@ -19,18 +20,22 @@ jobs:
       - name: Open the cloud maps database
         run: |
           # The address and publishable key are public; they're in js/cloud.js.
-          code=$(curl -s -o response.json -w '%{http_code}' -X POST \
-            'https://bvbtscdrlzqkyegtsjxl.supabase.co/rest/v1/rpc/get_shared_map' \
-            -H 'apikey: sb_publishable_mLwX0KGyJ17Vsgvzp_yoQg_0rfZqIW8' \
-            -H 'Content-Type: application/json' \
-            -d '{"p_slug":"keep-awake"}')
-          echo "HTTP $code"; head -c 300 response.json; echo
-          if [ "$code" != 200 ]; then
-            echo "::error::Supabase did not answer. The project may be paused: restore it at supabase.com/dashboard."
-            exit 1
-          fi
+          # Two real lookups: an existing short link and one that isn't there.
+          for slug in 575a6eadb1c1 keep-awake; do
+            code=$(curl -s -o response.json -w '%{http_code}' -X POST \
+              'https://bvbtscdrlzqkyegtsjxl.supabase.co/rest/v1/rpc/get_shared_map' \
+              -H 'apikey: sb_publishable_mLwX0KGyJ17Vsgvzp_yoQg_0rfZqIW8' \
+              -H 'Content-Type: application/json' \
+              -d "{\"p_slug\":\"$slug\"}")
+            echo "$slug: HTTP $code, $(wc -c < response.json) bytes"
+            if [ "$code" != 200 ]; then
+              echo "::error::Supabase did not answer. The project may be paused: restore it at supabase.com/dashboard."
+              exit 1
+            fi
+            sleep 20
+          done
 
-      - name: Keep this weekly schedule switched on
+      - name: Keep this schedule switched on
         # GitHub turns schedules off after 60 days with no commits.
         run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/keep-cloud-awake.yml/enable"
         env:
