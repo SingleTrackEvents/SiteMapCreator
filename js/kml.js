@@ -215,6 +215,7 @@ SMC.kml = (function () {
     [/bag drop|drop bag/, 'bag-drop'],
     [/\binfo/, 'info'],
     [/road closure|closed road/, 'road-closure'],
+    [/light ?tower|lighting tower|flood ?light/, 'light-tower'],
     [/bollard/, 'bollard'],
     [/traffic/, 'traffic-control'],
     [/\bbus\b|shuttle/, 'shuttle'],

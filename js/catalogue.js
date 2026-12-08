@@ -50,6 +50,7 @@ SMC.TYPES = [
   { id: 'water-refill', name: 'Water refill', category: 'village', kind: 'point', color: '#0288d1', glyph: 'W' },
   { id: 'bins', name: 'Bins / waste', category: 'village', kind: 'point', color: '#546e7a', glyph: 'B' },
   { id: 'generator', name: 'Generator', category: 'village', kind: 'point', color: '#f57c00', glyph: 'G' },
+  { id: 'light-tower', name: 'Light tower', category: 'village', kind: 'point', color: '#b8860b', glyph: 'LT' },
   { id: 'pa', name: 'PA / sound', category: 'village', kind: 'point', color: '#7b4fd6', glyph: 'PA' },
   { id: 'fencing', name: 'Fencing', category: 'village', kind: 'line', color: '#37474f', weight: 3, dashArray: '8 5' },
   { id: 'barrier', name: 'Crowd barrier', category: 'village', kind: 'line', color: '#90a4ae', weight: 4 },
