@@ -500,11 +500,19 @@
     autosave();
   }
 
+  // Marshals and timing used to share the aid stations layer. Maps saved then
+  // keep that layer's on/off setting for both.
+  function upgradeHidden(hidden) {
+    hidden = Object.assign({}, hidden || {});
+    if (hidden.aid !== undefined && hidden.marshals === undefined) hidden.marshals = hidden.aid;
+    return hidden;
+  }
+
   function restore(snap) {
     var s = JSON.parse(snap);
     state.meta = s.meta;
     state.items = s.items;
-    state.hidden = s.hidden || {};
+    state.hidden = upgradeHidden(s.hidden);
     if (selectedId && !findItem(selectedId)) selectedId = null;
     renderAll();
     renderInspector();
@@ -648,7 +656,7 @@
     html += field('Colour', '<div class="colour"><input id="f-color" type="color" value="' + itemColor(item) +
       '"><button id="f-color-reset" class="link">Reset to default</button></div>');
 
-    if (type.category === 'aid' && type.kind === 'point') html += aidDetailsHtml(item, type);
+    if ((type.category === 'aid' || type.category === 'marshals') && type.kind === 'point') html += aidDetailsHtml(item, type);
 
     html += '<div class="facts">' + factsHtml(item) + '</div>';
     html += courseHtml(item);
@@ -912,7 +920,7 @@
     var items = doc.items.filter(function (i) { return i && TYPES[i.type]; });
     state.meta = Object.assign(defaultMeta(), doc.meta || {});
     state.items = items;
-    state.hidden = doc.hidden || {};
+    state.hidden = upgradeHidden(doc.hidden);
     // A file can name its cloud map by id, or just by its short-link slug.
     state.cloud = doc.cloud && (doc.cloud.id || doc.cloud.slug) ? doc.cloud : null;
     cloudSnapshot = null;

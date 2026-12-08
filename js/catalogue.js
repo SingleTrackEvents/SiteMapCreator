@@ -14,7 +14,8 @@ window.SMC = window.SMC || {};
 SMC.CATEGORIES = [
   { id: 'course', name: 'Course' },
   { id: 'village', name: 'Event village' },
-  { id: 'aid', name: 'Aid stations and marshals' },
+  { id: 'aid', name: 'Aid stations' },
+  { id: 'marshals', name: 'Marshals and timing' },
   { id: 'safety', name: 'Safety and emergency' },
   { id: 'access', name: 'Access and parking' },
   { id: 'other', name: 'Other' }
@@ -58,13 +59,13 @@ SMC.TYPES = [
   { id: 'bunting', name: 'Bunting / tape', category: 'village', kind: 'line', color: '#fdd835', weight: 2, dashArray: '2 4' },
   { id: 'power-cable', name: 'Power cable', category: 'village', kind: 'line', color: '#e65100', weight: 3, dashArray: '10 4 2 4' },
 
-  // Aid stations and marshals
+  // Aid stations, then marshals and timing
   { id: 'aid-station', name: 'Aid station', category: 'aid', kind: 'point', color: '#d32f2f', glyph: 'AS', size: 32, aidDetails: true },
   { id: 'water-station', name: 'Water only station', category: 'aid', kind: 'point', color: '#0288d1', glyph: 'WS', aidDetails: true },
-  { id: 'timing', name: 'Timing point', category: 'aid', kind: 'point', color: '#f9a825', glyph: 'T' },
-  { id: 'marshal', name: 'Marshal point', category: 'aid', kind: 'point', color: '#ef6c00', glyph: 'M' },
   { id: 'crew-access', name: 'Crew access point', category: 'aid', kind: 'point', color: '#6a1b9a', glyph: 'CR' },
   { id: 'cut-off', name: 'Cut-off point', category: 'aid', kind: 'point', color: '#b71c1c', glyph: 'CO' },
+  { id: 'marshal', name: 'Marshal point', category: 'marshals', kind: 'point', color: '#ef6c00', glyph: 'M' },
+  { id: 'timing', name: 'Timing point', category: 'marshals', kind: 'point', color: '#f9a825', glyph: 'T' },
 
   // Safety and emergency
   { id: 'first-aid', name: 'First aid', category: 'safety', kind: 'point', color: '#d50000', glyph: '+', size: 30 },

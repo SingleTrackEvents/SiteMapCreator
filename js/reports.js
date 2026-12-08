@@ -92,7 +92,7 @@ SMC.reports = (function () {
 
   // --------------------------------------------------- course points
 
-  var COURSE_POINT_CATEGORIES = { aid: true, safety: true };
+  var COURSE_POINT_CATEGORIES = { aid: true, marshals: true, safety: true };
   var COURSE_POINT_TYPES = { start: true, finish: true, 'start-finish': true, 'km-marker': true, 'road-crossing': true, gate: true };
 
   function coursePoints(items) {
