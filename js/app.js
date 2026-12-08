@@ -161,10 +161,19 @@
     return L.divIcon({
       className: 'smc-pt-wrap',
       html: '<div class="smc-pt' + (selected ? ' sel' : '') + '" style="background:' + (color || type.color) +
-        ';width:' + size + 'px;height:' + size + 'px;font-size:' + fs + 'px">' + esc(glyph) + '</div>',
+        ';width:' + size + 'px;height:' + size + 'px;font-size:' + fs + 'px">' + glyphHtml(type, Math.round(size * 0.62)) + '</div>',
       iconSize: [size, size],
       iconAnchor: [size / 2, size / 2]
     });
+  }
+
+  // Letters, or a drawn symbol for types with an icon.
+  function glyphHtml(type, px) {
+    if (type.icon && SMC.ICONS[type.icon]) {
+      return '<svg width="' + px + '" height="' + px + '" viewBox="0 0 24 24" fill="#fff" aria-hidden="true">' +
+        SMC.ICONS[type.icon] + '</svg>';
+    }
+    return esc(type.glyph || '');
   }
 
   function pathStyle(item, selected) {
@@ -552,7 +561,7 @@
     if (type.kind === 'point') {
       var g = type.glyph || '';
       var fs = g.length <= 1 ? 11 : g.length === 2 ? 9 : 7;
-      return '<span class="sw sw-pt" style="background:' + color + ';font-size:' + fs + 'px">' + esc(g) + '</span>';
+      return '<span class="sw sw-pt" style="background:' + color + ';font-size:' + fs + 'px">' + glyphHtml(type, 12) + '</span>';
     }
     if (type.kind === 'rect') {
       return '<span class="sw sw-rect" style="background:' + color + '"></span>';

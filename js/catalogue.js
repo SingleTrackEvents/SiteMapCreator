@@ -11,6 +11,11 @@
  */
 window.SMC = window.SMC || {};
 
+// Drawn symbols for point types that use `icon` instead of letters (24 x 24, white).
+SMC.ICONS = {
+  bolt: '<path d="M13.5 2 5 13.5h6L9.5 22 19 9.5h-6.2z"/>'
+};
+
 SMC.CATEGORIES = [
   { id: 'course', name: 'Course' },
   { id: 'village', name: 'Event village' },
@@ -52,6 +57,7 @@ SMC.TYPES = [
   { id: 'bins', name: 'Bins / waste', category: 'village', kind: 'point', color: '#546e7a', glyph: 'B' },
   { id: 'generator', name: 'Generator', category: 'village', kind: 'point', color: '#f57c00', glyph: 'G' },
   { id: 'distribution-box', name: 'Distribution box', category: 'village', kind: 'point', color: '#bf360c', glyph: 'DB' },
+  { id: 'power', name: 'Power point', category: 'village', kind: 'point', color: '#e65100', icon: 'bolt' },
   { id: 'light-tower', name: 'Light tower', category: 'village', kind: 'point', color: '#b8860b', glyph: 'LT' },
   { id: 'pa', name: 'PA / sound', category: 'village', kind: 'point', color: '#7b4fd6', glyph: 'PA' },
   { id: 'fencing', name: 'Fencing', category: 'village', kind: 'line', color: '#37474f', weight: 3, dashArray: '8 5' },
