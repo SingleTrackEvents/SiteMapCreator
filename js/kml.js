@@ -233,6 +233,7 @@ SMC.kml = (function () {
   ];
 
   var LINE_RULES = [
+    [/power|cable|electric|extension lead/, 'power-cable'],
     [/emergency|evac/, 'emergency-route'],
     [/fenc/, 'fencing'],
     [/barrier/, 'barrier'],

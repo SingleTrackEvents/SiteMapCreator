@@ -55,6 +55,7 @@ SMC.TYPES = [
   { id: 'fencing', name: 'Fencing', category: 'village', kind: 'line', color: '#37474f', weight: 3, dashArray: '8 5' },
   { id: 'barrier', name: 'Crowd barrier', category: 'village', kind: 'line', color: '#90a4ae', weight: 4 },
   { id: 'bunting', name: 'Bunting / tape', category: 'village', kind: 'line', color: '#fdd835', weight: 2, dashArray: '2 4' },
+  { id: 'power-cable', name: 'Power cable', category: 'village', kind: 'line', color: '#e65100', weight: 3, dashArray: '10 4 2 4' },
 
   // Aid stations and marshals
   { id: 'aid-station', name: 'Aid station', category: 'aid', kind: 'point', color: '#d32f2f', glyph: 'AS', size: 32, aidDetails: true },
