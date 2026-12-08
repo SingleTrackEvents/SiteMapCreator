@@ -216,6 +216,7 @@ SMC.kml = (function () {
     [/\binfo/, 'info'],
     [/road closure|closed road/, 'road-closure'],
     [/light ?tower|lighting tower|flood ?light/, 'light-tower'],
+    [/distribution (box|board)|dist\.? ?box|\bdb\b|power ?board|switch ?board/, 'distribution-box'],
     [/bollard/, 'bollard'],
     [/traffic/, 'traffic-control'],
     [/\bbus\b|shuttle/, 'shuttle'],
