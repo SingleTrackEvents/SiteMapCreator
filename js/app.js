@@ -111,7 +111,7 @@
 
     map.on('click', onMapClick);
     map.on('pm:create', onDrawCreate);
-    map.on('moveend', function () { if (!printMode) autosave(); });
+    map.on('moveend', function () { if (printMode) updatePrintNumbers(false); else autosave(); });
     map.on('zoomend', updateLabelDensity);
     smallScreen.addEventListener('change', updateLabelDensity);
 
@@ -215,13 +215,15 @@
     }
 
     var text = labelText(item);
+    var numbered = printMode && printLabelMode() === 'numbers';
+    if (numbered) text = printNumbers.byId[item.id] ? String(printNumbers.byId[item.id]) : '';
     if (text) {
       var isPoint = type.kind === 'point';
       layer.bindTooltip(esc(text), {
         permanent: true,
         direction: isPoint ? 'right' : 'center',
-        offset: isPoint ? [(type.size || 26) / 2, 0] : [0, 0],
-        className: 'item-label' + (selected ? ' sel' : '')
+        offset: isPoint ? [(type.size || 26) / 2 - (numbered ? 4 : 0), 0] : [0, 0],
+        className: 'item-label' + (numbered ? ' item-num' : '') + (selected ? ' sel' : '')
       });
     }
 
@@ -1249,6 +1251,7 @@
     fitPreview();
     map.invalidateSize({ pan: false });
     map.setView(center, zoom, { animate: false });
+    if (printMode) updatePrintNumbers(false);
   }
 
   function fitPreview() {
@@ -1291,12 +1294,17 @@
     return d.toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   }
 
-  // One legend row per type (and per custom colour), counting what is visible.
+  // One legend row per type (and per custom colour), counting what is
+  // visible inside the printed frame.
   function legendHtml() {
     var rows = {}, order = [];
+    var bounds = printMode ? map.getBounds() : null;
     state.items.forEach(function (i) {
       var t = TYPES[i.type];
       if (state.hidden[t.category]) return;
+      if (bounds && !inPrintFrame(i, bounds)) return;
+      // With numbered labels, named items are listed (with their symbol) in the Site key.
+      if (printNumbers.byId[i.id]) return;
       var key = i.type + '|' + (i.color || '');
       if (!rows[key]) {
         rows[key] = { type: t, color: itemColor(i), count: 0, labels: [] };
@@ -1305,7 +1313,7 @@
       rows[key].count++;
       if (i.label) rows[key].labels.push(i.label);
     });
-    if (!order.length) return '<p class="muted">Nothing on the map yet.</p>';
+    if (!order.length) return printNumbers.rows.length ? '' : '<p class="muted">Nothing on the map yet.</p>';
     order.sort(function (a, b) {
       return SMC.TYPES.indexOf(rows[a].type) - SMC.TYPES.indexOf(rows[b].type);
     });
@@ -1321,10 +1329,144 @@
     }).join('');
   }
 
-  // The print view can hide every map label for a clean site view; the key
-  // on the right still explains each symbol.
+  // Print labels: names beside each item, numbers with a Site key beside the
+  // map (for busy maps where the names would pile up), or off for a clean
+  // site view. The legend still explains each symbol.
+  var printNumbers = { byId: {}, rows: [], sig: '' };
+
+  function printLabelMode() {
+    var v = $('print-labels').value;
+    return v === 'numbers' || v === 'off' ? v : 'names';
+  }
+
   function applyPrintLabels() {
-    document.body.classList.toggle('print-no-labels', !$('print-labels').checked);
+    var mode = printLabelMode();
+    document.body.classList.toggle('print-no-labels', mode === 'off');
+    document.body.classList.toggle('print-numbers', mode === 'numbers');
+    if (!printMode) return;
+    updatePrintNumbers(true);
+  }
+
+  // Number the labelled items inside the printed frame, in reading order
+  // (top to bottom in bands, then left to right), so the numbers are easy to
+  // find on the map. Items of the same type with the same name share a number.
+  function computePrintNumbers() {
+    var bounds = map.getBounds();
+    var bandH = (bounds.getNorth() - bounds.getSouth()) / 8 || 1;
+    var list = [];
+    state.items.forEach(function (i) {
+      var t = TYPES[i.type];
+      if (state.hidden[t.category]) return;
+      var text = labelText(i);
+      if (!text || !inPrintFrame(i, bounds)) return;
+      var at;
+      if (t.kind === 'point') {
+        at = L.latLng(i.latlng);
+      } else {
+        var layer = layers[i.id];
+        at = layer.getCenter ? layer.getCenter() : layer.getBounds().getCenter();
+        if (!bounds.contains(at)) at = layer.getBounds().getCenter();
+      }
+      list.push({ item: i, text: text, lat: at.lat, lng: at.lng });
+    });
+    list.sort(function (a, b) {
+      var ba = Math.floor((bounds.getNorth() - a.lat) / bandH), bb = Math.floor((bounds.getNorth() - b.lat) / bandH);
+      return ba - bb || a.lng - b.lng;
+    });
+    var byId = {}, rows = [], seen = {};
+    list.forEach(function (e) {
+      var key = e.item.type + '|' + e.text.trim().toLowerCase();
+      var row = seen[key];
+      if (!row) {
+        row = seen[key] = { n: rows.length + 1, text: e.text.trim(), type: TYPES[e.item.type], color: itemColor(e.item), count: 0 };
+        rows.push(row);
+      }
+      row.count++;
+      byId[e.item.id] = row.n;
+    });
+    return { byId: byId, rows: rows, sig: JSON.stringify(byId) };
+  }
+
+  // Is any part of the item inside the printed map frame?
+  function inPrintFrame(item, bounds) {
+    if (TYPES[item.type].kind === 'point') return bounds.contains(item.latlng);
+    var layer = layers[item.id];
+    return !!layer && bounds.intersects(layer.getBounds());
+  }
+
+  // Recount after the frame moves; only redraw when the numbers change.
+  var updatingNumbers = false;
+  function updatePrintNumbers(force) {
+    if (!printMode || updatingNumbers) return;
+    updatingNumbers = true;
+    try { refreshPrintNumbers(force); } finally { updatingNumbers = false; }
+  }
+
+  function refreshPrintNumbers(force) {
+    var numbers = printLabelMode() === 'numbers';
+    var next = numbers ? computePrintNumbers() : { byId: {}, rows: [], sig: '' };
+    if (force || next.sig !== printNumbers.sig) {
+      printNumbers = next;
+      renderAll();
+    }
+    $('pp-legend').innerHTML = legendHtml();
+    $('pp-legend-wrap').style.display = $('pp-legend').innerHTML ? '' : 'none';
+    renderKey();
+    // The key strip can change the map's size; keep the same centre and zoom.
+    var c = map.getCenter(), z = map.getZoom();
+    map.invalidateSize({ pan: false });
+    map.setView(c, z, { animate: false });
+    // One more count for the resized frame, without resizing again.
+    if (numbers) {
+      var again = computePrintNumbers();
+      if (again.sig !== printNumbers.sig) {
+        printNumbers = again;
+        renderAll();
+        $('pp-legend').innerHTML = legendHtml();
+        renderKey();
+      }
+    }
+  }
+
+  function renderKey() {
+    var wrap = $('pp-key-wrap'), ol = $('pp-key');
+    var on = printMode && printLabelMode() === 'numbers' && printNumbers.rows.length > 0;
+    wrap.style.display = on ? '' : 'none';
+    if (!on) { ol.innerHTML = ''; return; }
+    ol.innerHTML = printNumbers.rows.map(function (r) {
+      return '<li><b>' + r.n + '</b>' + swatch(r.type, r.color) + '<span class="k-t">' + esc(r.text) + (r.count > 1 ? ' <span class="lg-count">x ' + r.count + '</span>' : '') + '</span></li>';
+    }).join('');
+    fitKey();
+  }
+
+  // Shrink the key (more columns, then smaller text) until it fits in a
+  // strip under the map that leaves most of the page for the map itself.
+  function fitKey() {
+    var wrap = $('pp-key-wrap'), ol = $('pp-key');
+    var size = pagePx();
+    var maxH = size.h * ($('paper-orientation').value === 'portrait' ? 0.28 : 0.3);
+    var cols = $('paper-size').value === 'A3' ? [4, 5, 6] : [3, 4, 5];
+    if ($('paper-orientation').value === 'portrait') cols = cols.map(function (c) { return c - 1; });
+    var sizes = [11, 10, 9, 8, 7];
+    var n = printNumbers.rows.length;
+    for (var s = 0; s < sizes.length; s++) {
+      for (var c = 0; c < cols.length; c++) {
+        // No more columns than a few rows each needs.
+        var cc = Math.max(1, Math.min(cols[c], Math.ceil(n / 3)));
+        ol.style.fontSize = sizes[s] + 'px';
+        ol.style.columnCount = cc;
+        if (wrap.offsetHeight <= maxH) { wrap.classList.remove('overflow'); setPrintHint(''); return; }
+      }
+    }
+    wrap.classList.add('overflow');
+    setPrintHint('The Site key is too long for the page. Zoom in to a smaller area, switch off some layers, or use A3.');
+  }
+
+  function setPrintHint(msg) {
+    var hint = $('print-hint');
+    if (!hint.dataset.base) hint.dataset.base = hint.textContent;
+    hint.textContent = msg || hint.dataset.base;
+    hint.classList.toggle('warn', !!msg);
   }
 
   function enterPrint() {
@@ -1333,10 +1475,13 @@
     printMode = true;
     document.body.classList.add('print-mode');
     updateLabelDensity();
-    applyPrintLabels();
+    printNumbers = { byId: {}, rows: [], sig: '' };
+    document.body.classList.toggle('print-no-labels', printLabelMode() === 'off');
+    document.body.classList.toggle('print-numbers', printLabelMode() === 'numbers');
     renderAll();
     renderPrintPanel();
     layoutPage();
+    updatePrintNumbers(true);
   }
 
   function exitPrint() {
@@ -1345,6 +1490,10 @@
     document.body.classList.remove('print-mode');
     // Labels always come back for editing, whatever the print setting.
     document.body.classList.remove('print-no-labels');
+    document.body.classList.remove('print-numbers');
+    printNumbers = { byId: {}, rows: [], sig: '' };
+    $('pp-key-wrap').style.display = 'none';
+    setPrintHint('');
     var page = $('page');
     page.className = '';
     ['width', 'height', 'transform', 'left', 'top'].forEach(function (k) { page.style[k] = ''; });
@@ -1911,7 +2060,7 @@
       if (item && TYPES[item.type].category === cat && state.hidden[cat]) deselect();
       applyLayerVisibility();
       commit();
-      if (printMode) renderPrintPanel();
+      if (printMode) { renderPrintPanel(); updatePrintNumbers(false); }
       if (viewMode && !selectedId) renderInspector();
     });
 

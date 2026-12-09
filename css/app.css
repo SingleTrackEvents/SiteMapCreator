@@ -380,6 +380,35 @@ body.print-mode #page-panel {
 .lg-row span:nth-child(2) { flex: 1; }
 .lg-count { color: #444; font-variant-numeric: tabular-nums; }
 #pp-notes { white-space: pre-wrap; line-height: 1.4; }
+/* numbered labels + site key */
+.leaflet-tooltip.item-label.item-num {
+  min-width: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  border-color: #111;
+  background: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 15px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+/* the key sits in a full-width strip under the map */
+#page.landscape { grid-template-rows: 1fr auto; }
+#page.landscape #page-map-slot { grid-column: 1; grid-row: 1; }
+#page.landscape #page-panel { grid-column: 2; grid-row: 1 / span 2; }
+#page.landscape #pp-key-wrap { grid-column: 1; grid-row: 2; }
+#page.portrait { grid-template-rows: 1fr auto auto; }
+#page.portrait #pp-key-wrap { grid-row: 2; }
+#page.portrait #page-panel { grid-row: 3; }
+#pp-key-wrap { min-height: 0; color: #111; }
+#pp-key { list-style: none; margin: 0; padding: 0; column-gap: 12px; font-size: 11px; line-height: 1.25; }
+#pp-key li { display: flex; align-items: flex-start; gap: 5px; break-inside: avoid; padding: 1px 0; }
+#pp-key .k-t { flex: 1; min-width: 0; }
+#pp-key .sw { flex: none; }
+#pp-key li b { min-width: 1.6em; text-align: right; font-variant-numeric: tabular-nums; flex: none; }
+#pp-key-wrap.overflow { outline: 2px dashed #c62828; outline-offset: 2px; }
+#printbar .hint.warn { color: #ffb4a8; font-weight: 600; }
 .pp-bottom { margin-top: auto; display: flex; flex-direction: column; gap: 10px; }
 #page.portrait .pp-bottom { grid-area: bottom; margin-top: 0; }
 .pp-north { display: flex; justify-content: flex-start; }
@@ -396,6 +425,7 @@ body.print-mode .leaflet-control-scale-line {
 
 @media print {
   @page { margin: 0; }
+  #pp-key-wrap.overflow { outline: none; }
   html, body { height: auto; background: #fff; }
   body { display: block; }
   #topbar, #printbar, #library, #inspector, #layerbar, #status { display: none !important; }

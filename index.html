@@ -6,7 +6,7 @@
   <title>Site Map Creator</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.css">
-  <link rel="stylesheet" href="css/app.css?v=19">
+  <link rel="stylesheet" href="css/app.css?v=20">
   <style id="page-size"></style>
 </head>
 <body>
@@ -74,8 +74,12 @@
         <option value="portrait">Portrait</option>
       </select>
     </label>
-    <label class="check" title="Untick for a clean site view. The key on the right stays.">
-      <input type="checkbox" id="print-labels" checked> Labels on map
+    <label title="Numbers keeps a busy map readable: each item gets a number and the Site key lists the names.">Labels
+      <select id="print-labels">
+        <option value="names">Names</option>
+        <option value="numbers">Numbers + key</option>
+        <option value="off">Off</option>
+      </select>
     </label>
     <span class="hint" id="print-hint">Pan and zoom the map to frame it. Layers switched off are left off the print.</span>
     <div class="spacer"></div>
@@ -108,6 +112,10 @@
             <table class="pp-block" id="pp-block"></table>
             <div class="pp-attrib" id="pp-attrib"></div>
           </div>
+        </div>
+        <div class="pp-section" id="pp-key-wrap" style="display:none">
+          <div class="pp-heading">Site key</div>
+          <ol id="pp-key"></ol>
         </div>
       </div>
       <div id="status"></div>
@@ -277,14 +285,14 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.min.js"></script>
-  <script src="js/catalogue.js?v=19"></script>
-  <script src="js/geo.js?v=19"></script>
-  <script src="js/kml.js?v=19"></script>
-  <script src="js/reports.js?v=19"></script>
-  <script src="js/share.js?v=19"></script>
-  <script src="js/cloud.js?v=19"></script>
-  <script src="js/tour.js?v=19"></script>
-  <script src="js/field.js?v=19"></script>
-  <script src="js/app.js?v=19"></script>
+  <script src="js/catalogue.js?v=20"></script>
+  <script src="js/geo.js?v=20"></script>
+  <script src="js/kml.js?v=20"></script>
+  <script src="js/reports.js?v=20"></script>
+  <script src="js/share.js?v=20"></script>
+  <script src="js/cloud.js?v=20"></script>
+  <script src="js/tour.js?v=20"></script>
+  <script src="js/field.js?v=20"></script>
+  <script src="js/app.js?v=20"></script>
 </body>
 </html>
