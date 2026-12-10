@@ -127,6 +127,7 @@
 
   function makeTileLayer(def) {
     return L.tileLayer(def.url, {
+      crossOrigin: true, // lets Download PDF copy the imagery
       maxZoom: 21,
       maxNativeZoom: def.maxNativeZoom,
       attribution: def.attribution
@@ -2181,6 +2182,7 @@
     $('print-btn').addEventListener('click', enterPrint);
     $('print-back').addEventListener('click', exitPrint);
     $('print-go').addEventListener('click', function () { window.print(); });
+    $('pdf-go').addEventListener('click', function () { SMC.pdf.download($('pdf-go')); });
     $('paper-size').addEventListener('change', layoutPage);
     $('paper-orientation').addEventListener('change', layoutPage);
     $('print-labels').addEventListener('change', applyPrintLabels);

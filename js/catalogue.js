@@ -13,7 +13,9 @@ window.SMC = window.SMC || {};
 
 // Drawn symbols for point types that use `icon` instead of letters (24 x 24, white).
 SMC.ICONS = {
-  bolt: '<path d="M13.5 2 5 13.5h6L9.5 22 19 9.5h-6.2z"/>'
+  bolt: '<path d="M13.5 2 5 13.5h6L9.5 22 19 9.5h-6.2z"/>',
+  // A toilet seen side on: cistern, seat and bowl on its pedestal.
+  toilet: '<rect x="4" y="2.5" width="6.5" height="9" rx="1.2"/><path d="M3 12.5h18v.8c0 3.6-2.6 6.1-6.2 6.5l.7 2.7H8.2l1-3.1C5.5 18.6 3 16.2 3 13.3z"/>'
 };
 
 SMC.CATEGORIES = [
@@ -52,7 +54,7 @@ SMC.TYPES = [
   { id: 'registration', name: 'Registration', category: 'village', kind: 'point', color: '#2f6f4f', glyph: 'R' },
   { id: 'bag-drop', name: 'Bag drop', category: 'village', kind: 'point', color: '#5d4037', glyph: 'BD' },
   { id: 'info', name: 'Information', category: 'village', kind: 'point', color: '#1565c0', glyph: 'i' },
-  { id: 'toilets', name: 'Toilets', category: 'village', kind: 'point', color: '#00897b', glyph: 'WC' },
+  { id: 'toilets', name: 'Toilets', category: 'village', kind: 'point', color: '#00897b', glyph: 'WC', icon: 'toilet' },
   { id: 'water-refill', name: 'Water refill', category: 'village', kind: 'point', color: '#0288d1', glyph: 'W' },
   { id: 'bins', name: 'Bins / waste', category: 'village', kind: 'point', color: '#546e7a', glyph: 'B' },
   { id: 'generator', name: 'Generator', category: 'village', kind: 'point', color: '#f57c00', glyph: 'G' },
