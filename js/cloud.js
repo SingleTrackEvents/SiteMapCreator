@@ -132,17 +132,22 @@ SMC.cloud = (function () {
 
   function loadMap(id) {
     need();
-    return client.from(TABLE).select('id, slug, name, data, updated_at').eq('id', id).single().then(fail);
+    return client.from(TABLE).select('id, slug, name, data, updated_at, updated_by_email').eq('id', id).maybeSingle().then(fail);
   }
 
-  // Saves a new map, or updates an existing one when id is given.
-  function saveMap(doc, id) {
+  // Saves a new map, or updates an existing one when id is given. With
+  // expectedUpdatedAt, the update only happens if nobody has saved since that
+  // version; otherwise it resolves to null and nothing is written.
+  function saveMap(doc, id, expectedUpdatedAt) {
     need();
     var row = { name: (doc.meta && doc.meta.name) || 'Untitled map', data: doc };
-    var q = id
-      ? client.from(TABLE).update(row).eq('id', id)
-      : client.from(TABLE).insert(row);
-    return q.select('id, slug, name, updated_at').single().then(fail);
+    var q;
+    if (id) {
+      q = client.from(TABLE).update(row).eq('id', id);
+      if (expectedUpdatedAt) q = q.eq('updated_at', expectedUpdatedAt);
+      return q.select('id, slug, name, updated_at').maybeSingle().then(fail);
+    }
+    return client.from(TABLE).insert(row).select('id, slug, name, updated_at').single().then(fail);
   }
 
   // The id of the map behind a short link, or null if it no longer exists.

@@ -11,6 +11,7 @@
   var TYPES = SMC.TYPE_BY_ID;
   var geo = SMC.geo;
   var AUTOSAVE_KEY = 'smc.autosave.v1';
+  var CLOUD_BASE_KEY = 'smc.cloudbase.v1';
   var PAPER_MM = { A3: [420, 297], A4: [297, 210] };
   var MAX_EDITABLE_VERTICES = 600;
   var PANES = {
@@ -29,6 +30,9 @@
   };
   // Snapshot of the map as last saved to or opened from the cloud.
   var cloudSnapshot = null;
+  // The cloud version this browser last loaded or saved: { id, updatedAt, doc }.
+  // Saving merges against it, so teammates' changes are never overwritten.
+  var cloudBase = null;
 
   var map, baseLayer, labelLayer;
   var groups = {};
@@ -1755,7 +1759,39 @@
   }
 
   function cloudDirty() {
-    return !!state.cloud && cloudSnapshot !== null && snapshot() !== cloudSnapshot;
+    if (!state.cloud) return false;
+    if (hasBase()) return !SMC.merge.same(mapContent(), cloudBase.doc);
+    return cloudSnapshot !== null && snapshot() !== cloudSnapshot;
+  }
+
+  // The parts of a map that teammates edit (not the view or which map it is).
+  function mapContent() {
+    return { meta: state.meta, items: state.items, hidden: state.hidden };
+  }
+
+  function hasBase() {
+    return !!(cloudBase && state.cloud && state.cloud.id && cloudBase.id === state.cloud.id);
+  }
+
+  function setCloudBase(id, updatedAt, content) {
+    cloudBase = { id: id, updatedAt: updatedAt, doc: JSON.parse(JSON.stringify(content)) };
+    try { localStorage.setItem(CLOUD_BASE_KEY, JSON.stringify(cloudBase)); } catch (e) { /* storage full or unavailable */ }
+  }
+
+  function loadCloudBase() {
+    try { cloudBase = JSON.parse(localStorage.getItem(CLOUD_BASE_KEY) || 'null'); } catch (e) { cloudBase = null; }
+  }
+
+  // Swap in merged or newer content without moving the map or losing undo.
+  function applyContent(content) {
+    state.meta = Object.assign(defaultMeta(), content.meta || {});
+    state.items = (content.items || []).filter(function (i) { return i && TYPES[i.type]; });
+    state.hidden = upgradeHidden(content.hidden);
+    if (selectedId && !findItem(selectedId)) selectedId = null;
+    renderAll();
+    renderInspector();
+    renderTitle();
+    commit();
   }
 
   function timeAgo(iso) {
@@ -1914,6 +1950,8 @@
   }
 
   // Saves the current map to the cloud (a new map when asNew or not yet saved).
+  // If a teammate saved since this browser last loaded the map, their changes
+  // are merged in item by item rather than overwritten.
   function saveToCloud(asNew) {
     if (!cloudReady()) return Promise.reject(new Error('unavailable'));
     if (!SMC.cloud.isStaff()) {
@@ -1928,30 +1966,106 @@
       ? SMC.cloud.idForSlug(state.cloud.slug).then(function (found) { id = found; })
       : Promise.resolve();
     return findId.then(function () {
-      return id ? SMC.cloud.remoteInfo(id) : null;
-    }).then(function (remote) {
-      if (id && !remote) id = null; // deleted in the meantime: save as new
-      if (remote && state.cloud.updatedAt && new Date(remote.updated_at) > new Date(state.cloud.updatedAt)) {
-        var ok = confirm('Someone (' + (remote.updated_by_email || 'another team member') + ') saved a newer version ' +
-          timeAgo(remote.updated_at) + '.\n\nOverwrite it with your version?');
-        if (!ok) throw new Error('cancelled');
-      }
-      var doc = buildDocument();
-      doc.cloud = null;
-      return SMC.cloud.saveMap(doc, id);
-    }).then(function (row) {
+      return id ? saveExisting(id, 0) : saveNew();
+    }).then(function (res) {
+      var row = res.row;
+      if (res.merged && !SMC.merge.same(res.content, mapContent())) applyContent(res.content);
       state.cloud = { id: row.id, slug: row.slug, updatedAt: row.updated_at };
+      setCloudBase(row.id, row.updated_at, res.content);
       cloudSnapshot = snapshot();
       renderCloudStatus();
       autosave();
-      status('Saved to cloud.');
-      setTimeout(function () { if (!placingType) status(''); }, 2500);
+      var who = res.by || 'a teammate';
+      if (res.merged && res.merged.theirs) status('Saved to cloud, with ' + who + '’s latest changes merged in.');
+      else status('Saved to cloud.');
+      setTimeout(function () { if (!placingType) status(''); }, 4000);
+      if (res.merged && res.merged.clashes.length) {
+        alert('Saved. You and ' + who + ' both changed:\n\n' + res.merged.clashes.slice(0, 12).join('\n') +
+          (res.merged.clashes.length > 12 ? '\n…and ' + (res.merged.clashes.length - 12) + ' more' : '') +
+          '\n\nYour version of these was kept. Everything else they changed is in.');
+      }
       return row;
     }).catch(function (err) {
       status('');
       if (err.message !== 'cancelled') alert('Could not save to the cloud. ' + err.message);
       throw err;
     });
+  }
+
+  function saveNew() {
+    var doc = buildDocument();
+    doc.cloud = null;
+    return SMC.cloud.saveMap(doc, null).then(function (row) { return { row: row, content: mapContent() }; });
+  }
+
+  function saveExisting(id, attempt) {
+    return SMC.cloud.loadMap(id).then(function (remote) {
+      if (!remote) return saveNew(); // deleted in the meantime: save as new
+      var content = mapContent(), merged = null;
+      var known = hasBase() && cloudBase.id === id ? cloudBase.updatedAt : null;
+      if (known && remote.updated_at !== known) {
+        merged = SMC.merge.threeWay(cloudBase.doc, content, remote.data);
+        content = merged.doc;
+      } else if (!known && !(state.cloud && state.cloud.updatedAt === remote.updated_at)) {
+        // No record of which version this browser started from, so a merge
+        // can't tell whose changes are whose.
+        var ok = confirm((remote.updated_by_email || 'A teammate') + ' saved this map ' + timeAgo(remote.updated_at) +
+          ', and this browser can’t tell which of the differences are theirs.\n\n' +
+          'OK replaces the cloud copy with yours (their changes are lost).\n' +
+          'Cancel, then use Cloud, Open to load the latest version and redo your changes.');
+        if (!ok) throw new Error('cancelled');
+      }
+      var doc = buildDocument();
+      doc.meta = content.meta; doc.items = content.items; doc.hidden = content.hidden; doc.cloud = null;
+      return SMC.cloud.saveMap(doc, id, remote.updated_at).then(function (row) {
+        if (row) return { row: row, content: content, merged: merged, by: remote.updated_by_email };
+        // Someone saved between reading and writing: merge again.
+        if (attempt >= 3) throw new Error('Others are saving this map right now. Try again in a moment.');
+        return saveExisting(id, attempt + 1);
+      });
+    });
+  }
+
+  // While a cloud map is open, pick up teammates' saves: straight away when
+  // there is nothing unsaved here, otherwise they are merged in at the next save.
+  var lastRemoteNote = null;
+  function checkForNewerCloud() {
+    if (viewMode || !state.cloud || !state.cloud.id || !SMC.cloud.available() || !SMC.cloud.isStaff()) return;
+    if (document.hidden || printMode) return;
+    var id = state.cloud.id;
+    var known = hasBase() ? cloudBase.updatedAt : state.cloud.updatedAt;
+    SMC.cloud.remoteInfo(id).then(function (info) {
+      if (!info || !state.cloud || state.cloud.id !== id) return;
+      // A map restored in this browser from before merging existed: if it is
+      // still the latest version, record it as the base to merge against.
+      if (!hasBase() && info.updated_at === state.cloud.updatedAt) {
+        return SMC.cloud.loadMap(id).then(function (row) {
+          if (row && row.updated_at === state.cloud.updatedAt) { setCloudBase(row.id, row.updated_at, row.data); renderCloudStatus(); }
+        });
+      }
+      if (info.updated_at === known) return;
+      var who = info.updated_by_email || 'A teammate';
+      var busy = isDrawing() || placingType || selectedId;
+      if (cloudDirty() || busy || !hasBase()) {
+        if (lastRemoteNote !== info.updated_at) {
+          lastRemoteNote = info.updated_at;
+          status(who + ' saved changes. They will be merged in when you save.');
+          setTimeout(function () { if (!placingType) status(''); }, 6000);
+        }
+        return;
+      }
+      return SMC.cloud.loadMap(id).then(function (row) {
+        if (!row || cloudDirty() || !state.cloud || state.cloud.id !== id) return;
+        applyContent(row.data);
+        state.cloud = { id: row.id, slug: row.slug, updatedAt: row.updated_at };
+        setCloudBase(row.id, row.updated_at, row.data);
+        cloudSnapshot = snapshot();
+        renderCloudStatus();
+        autosave();
+        status('Updated with ' + who + '’s latest changes.');
+        setTimeout(function () { if (!placingType) status(''); }, 5000);
+      });
+    }).catch(function () { /* offline: try again later */ });
   }
 
   function openCloudList() {
@@ -1989,6 +2103,7 @@
         loadDocument(doc, true);
         state.cloud = { id: row.id, slug: row.slug, updatedAt: row.updated_at };
         cloudSnapshot = snapshot();
+        setCloudBase(row.id, row.updated_at, row.data);
         renderCloudStatus();
         autosave();
         $('cloud-dialog').close();
@@ -2050,7 +2165,10 @@
     var raw = null;
     try { raw = localStorage.getItem(AUTOSAVE_KEY); } catch (e) { /* storage unavailable */ }
     if (!raw) return false;
-    try { loadDocument(JSON.parse(raw), false); return true; } catch (e) { return false; }
+    try { loadDocument(JSON.parse(raw), false); } catch (e) { return false; }
+    loadCloudBase();
+    if (hasBase()) cloudSnapshot = snapshot();
+    return true;
   }
 
   // ------------------------------------------------------------ wiring
@@ -2244,7 +2362,10 @@
     renderLibrary();
     if (SMC.cloud.available()) {
       SMC.cloud.onChange(renderCloudMenu);
+      SMC.cloud.onChange(function (user, member) { if (user && member) checkForNewerCloud(); });
       SMC.cloud.init();
+      setInterval(checkForNewerCloud, 60000);
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) checkForNewerCloud(); });
     }
     renderCloudMenu(null);
     var mapSlug = SMC.cloud.slugFromLocation();
