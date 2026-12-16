@@ -83,6 +83,8 @@ SMC.TYPES = [
   { id: 'helipad', name: 'Helicopter landing zone', category: 'safety', kind: 'point', color: '#0d47a1', glyph: 'H', size: 32 },
   { id: 'fire-ext', name: 'Fire extinguisher', category: 'safety', kind: 'point', color: '#c62828', glyph: 'FE' },
   { id: 'emergency-route', name: 'Emergency vehicle route', category: 'safety', kind: 'line', color: '#d50000', weight: 4, dashArray: '10 6' },
+  // Drawn across the opening, so the line's length is the exit's width.
+  { id: 'exit', name: 'Exit', category: 'safety', kind: 'line', color: '#00a651', weight: 8, lineCap: 'butt', showWidth: true },
   { id: 'restricted', name: 'Restricted / no access', category: 'safety', kind: 'area', color: '#d50000' },
 
   // Access and parking

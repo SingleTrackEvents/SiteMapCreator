@@ -360,13 +360,18 @@ body.print-mode #page-panel {
 #page.portrait #page-panel {
   display: grid;
   grid-template-columns: 1.1fr 1.4fr 1fr;
-  grid-template-rows: auto auto 1fr;
-  grid-template-areas: "title legend bottom" "sub legend bottom" "notes legend bottom";
+  grid-template-rows: auto auto auto 1fr;
+  grid-template-areas: "title legend bottom" "sub legend bottom" "exits legend bottom" "notes legend bottom";
   align-items: start;
   column-gap: 18px;
 }
 #page.portrait .pp-title { grid-area: title; }
 #page.portrait #pp-notes-wrap { grid-area: notes; }
+#page.portrait #pp-exits-wrap { grid-area: exits; }
+.pp-exits { border-collapse: collapse; width: 100%; font-size: 11px; }
+.pp-exits td { padding: 2px 0; border-bottom: 1px solid #ddd; }
+.pp-exits td + td { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pp-exits .tot td { font-weight: 700; border-bottom: 0; border-top: 1.5px solid #111; }
 
 .pp-title { font-size: 22px; font-weight: 800; line-height: 1.15; }
 #page.a4 .pp-title { font-size: 18px; }

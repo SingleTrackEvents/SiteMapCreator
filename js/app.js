@@ -183,7 +183,7 @@
     var cls = selected ? 'smc-path sel' : 'smc-path';
     if (type.kind === 'line') {
       return { color: color, weight: type.weight || 3, dashArray: type.dashArray || null,
-        lineCap: 'round', lineJoin: 'round', opacity: 1, className: cls };
+        lineCap: type.lineCap || 'round', lineJoin: 'round', opacity: 1, className: cls };
     }
     if (type.kind === 'area') {
       return { color: color, weight: 2, fillColor: color, fillOpacity: 0.22,
@@ -241,11 +241,20 @@
   // The map label: the item's label, plus its km on the chosen course if asked for.
   function labelText(item) {
     var label = item.showLabel !== false ? (item.label || '') : '';
+    if (TYPES[item.type].showWidth && item.showLabel !== false) {
+      var w = exitWidth(item) + ' wide';
+      return label ? label + ' (' + w + ')' : w;
+    }
     if (!item.showKm) return label;
     var d = courseDistance(item);
     if (!d) return label;
     var km = d.kms.map(function (m) { return (m / 1000).toFixed(1); }).join(' / ') + ' km';
     return label ? label + ' (' + km + ')' : km;
+  }
+
+  // An exit's width is the length of the line drawn across the opening.
+  function exitWidth(item) {
+    return geo.lineLength(item.latlngs).toFixed(1) + ' m';
   }
 
   // Distances along the item's chosen course, or the first course it sits on.
@@ -1271,6 +1280,8 @@
     var sub = [m.subtitle, m.venue, m.date ? formatDate(m.date) : ''].filter(Boolean);
     $('pp-sub').innerHTML = sub.map(esc).join('<br>');
     $('pp-legend').innerHTML = legendHtml();
+    $('pp-exits').innerHTML = exitsHtml();
+    $('pp-exits-wrap').style.display = $('pp-exits').innerHTML ? '' : 'none';
     $('pp-notes').textContent = m.notes || '';
     $('pp-notes-wrap').style.display = m.notes ? '' : 'none';
     $('pp-north').innerHTML =
@@ -1293,6 +1304,21 @@
     var d = new Date(iso + 'T00:00:00');
     if (isNaN(d)) return iso;
     return d.toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  }
+
+  // Exits and their widths, as a POPE / permit site plan asks for.
+  function exitsHtml() {
+    if (state.hidden.safety) return '';
+    var exits = state.items.filter(function (i) { return TYPES[i.type].showWidth; });
+    if (!exits.length) return '';
+    var total = 0;
+    var rows = exits.map(function (i, n) {
+      var w = geo.lineLength(i.latlngs);
+      total += w;
+      return '<tr><td>' + esc(i.label || 'Exit ' + (n + 1)) + '</td><td>' + w.toFixed(1) + ' m</td></tr>';
+    }).join('');
+    return '<table class="pp-exits">' + rows +
+      (exits.length > 1 ? '<tr class="tot"><td>Total exit width</td><td>' + total.toFixed(1) + ' m</td></tr>' : '') + '</table>';
   }
 
   // One legend row per type (and per custom colour), counting what is
