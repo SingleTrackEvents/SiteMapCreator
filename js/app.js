@@ -12,6 +12,8 @@
   var geo = SMC.geo;
   var AUTOSAVE_KEY = 'smc.autosave.v1';
   var CLOUD_BASE_KEY = 'smc.cloudbase.v1';
+  var CLOUD_AUTO_KEY = 'smc.cloudauto.v1';
+  var CLOUD_AUTO_DELAY = 4000;
   var PAPER_MM = { A3: [420, 297], A4: [297, 210] };
   var MAX_EDITABLE_VERTICES = 600;
   var PANES = {
@@ -33,6 +35,7 @@
   // The cloud version this browser last loaded or saved: { id, updatedAt, doc }.
   // Saving merges against it, so teammates' changes are never overwritten.
   var cloudBase = null;
+  var savingNow = false;
 
   var map, baseLayer, labelLayer;
   var groups = {};
@@ -1809,12 +1812,20 @@
     var el = $('cloud-status');
     if (!el) return;
     if (!state.cloud) { el.textContent = ''; el.title = ''; return; }
+    if (savingNow) {
+      el.textContent = 'Saving…';
+      el.title = '';
+      el.classList.remove('dirty');
+      return;
+    }
     if (cloudSnapshot === null) {
       el.textContent = 'Cloud map';
       el.title = 'Linked to a map in the cloud. Use Cloud, Save to cloud to update it.';
     } else if (cloudDirty()) {
-      el.textContent = 'Changes not saved to cloud';
-      el.title = 'Use Cloud, Save to cloud (or Share) to update the cloud copy and its short link.';
+      var auto = cloudAutoReady();
+      el.textContent = auto ? 'Unsaved changes' : 'Changes not saved to cloud';
+      el.title = auto ? 'Saving to the cloud automatically in a moment.'
+        : 'Use Cloud, Save to cloud (or Share) to update the cloud copy and its short link.';
     } else {
       el.textContent = 'Saved to cloud';
       el.title = state.cloud.updatedAt ? 'Last saved ' + timeAgo(state.cloud.updatedAt) : '';
@@ -1952,7 +1963,20 @@
   // Saves the current map to the cloud (a new map when asNew or not yet saved).
   // If a teammate saved since this browser last loaded the map, their changes
   // are merged in item by item rather than overwritten.
-  function saveToCloud(asNew) {
+  function saveToCloud(asNew, quiet) {
+    if (cloudSaving) {
+      // One save at a time: an auto-save in progress finishes first.
+      if (quiet) return cloudSaving;
+      return cloudSaving.catch(function () {}).then(function () { return saveToCloud(asNew); });
+    }
+    cloudSaving = saveToCloudNow(asNew, quiet);
+    var done = function () { cloudSaving = null; renderCloudStatus(); };
+    cloudSaving.then(done, done);
+    return cloudSaving;
+  }
+
+  function saveToCloudNow(asNew, quiet) {
+    if (quiet && !SMC.cloud.isStaff()) return Promise.reject(new Error('cancelled'));
     if (!cloudReady()) return Promise.reject(new Error('unavailable'));
     if (!SMC.cloud.isStaff()) {
       return new Promise(function (resolve, reject) {
@@ -1961,13 +1985,17 @@
     }
     var id = !asNew && state.cloud ? state.cloud.id : null;
     var slugOnly = !asNew && state.cloud && !state.cloud.id && state.cloud.slug;
-    status('Saving to cloud…');
+    if (!quiet) status('Saving to cloud…');
+    savingNow = true;
+    renderCloudStatus();
     var findId = slugOnly
       ? SMC.cloud.idForSlug(state.cloud.slug).then(function (found) { id = found; })
       : Promise.resolve();
     return findId.then(function () {
-      return id ? saveExisting(id, 0) : saveNew();
+      return id ? saveExisting(id, 0, quiet) : saveNew();
     }).then(function (res) {
+      savingNow = false;
+      cloudAutoPaused = false;
       var row = res.row;
       if (res.merged && !SMC.merge.same(res.content, mapContent())) applyContent(res.content);
       state.cloud = { id: row.id, slug: row.slug, updatedAt: row.updated_at };
@@ -1977,17 +2005,31 @@
       autosave();
       var who = res.by || 'a teammate';
       if (res.merged && res.merged.theirs) status('Saved to cloud, with ' + who + '’s latest changes merged in.');
-      else status('Saved to cloud.');
+      else if (!quiet) status('Saved to cloud.');
       setTimeout(function () { if (!placingType) status(''); }, 4000);
-      if (res.merged && res.merged.clashes.length) {
+      if (res.merged && res.merged.clashes.length && quiet) {
+        status('Auto-saved. You and ' + who + ' both changed ' + res.merged.clashes.slice(0, 3).join(', ') +
+          (res.merged.clashes.length > 3 ? ' and ' + (res.merged.clashes.length - 3) + ' more' : '') + '. Your version was kept.');
+        setTimeout(function () { if (!placingType) status(''); }, 12000);
+      } else if (res.merged && res.merged.clashes.length) {
         alert('Saved. You and ' + who + ' both changed:\n\n' + res.merged.clashes.slice(0, 12).join('\n') +
           (res.merged.clashes.length > 12 ? '\n…and ' + (res.merged.clashes.length - 12) + ' more' : '') +
           '\n\nYour version of these was kept. Everything else they changed is in.');
       }
       return row;
     }).catch(function (err) {
+      savingNow = false;
       status('');
-      if (err.message !== 'cancelled') alert('Could not save to the cloud. ' + err.message);
+      if (quiet) {
+        if (err.message === 'needs-manual') {
+          cloudAutoPaused = true;
+          status('Auto-save is paused for this map: a teammate saved it and this browser can’t merge safely. Use Cloud, Save to cloud.');
+        } else if (err.message !== 'cancelled') {
+          status('Could not auto-save to the cloud. Trying again shortly.');
+          clearTimeout(cloudAutoTimer);
+          cloudAutoTimer = setTimeout(runCloudAutosave, 30000);
+        }
+      } else if (err.message !== 'cancelled') alert('Could not save to the cloud. ' + err.message);
       throw err;
     });
   }
@@ -1998,7 +2040,7 @@
     return SMC.cloud.saveMap(doc, null).then(function (row) { return { row: row, content: mapContent() }; });
   }
 
-  function saveExisting(id, attempt) {
+  function saveExisting(id, attempt, quiet) {
     return SMC.cloud.loadMap(id).then(function (remote) {
       if (!remote) return saveNew(); // deleted in the meantime: save as new
       var content = mapContent(), merged = null;
@@ -2009,6 +2051,7 @@
       } else if (!known && !(state.cloud && state.cloud.updatedAt === remote.updated_at)) {
         // No record of which version this browser started from, so a merge
         // can't tell whose changes are whose.
+        if (quiet) throw new Error('needs-manual');
         var ok = confirm((remote.updated_by_email || 'A teammate') + ' saved this map ' + timeAgo(remote.updated_at) +
           ', and this browser can’t tell which of the differences are theirs.\n\n' +
           'OK replaces the cloud copy with yours (their changes are lost).\n' +
@@ -2021,7 +2064,7 @@
         if (row) return { row: row, content: content, merged: merged, by: remote.updated_by_email };
         // Someone saved between reading and writing: merge again.
         if (attempt >= 3) throw new Error('Others are saving this map right now. Try again in a moment.');
-        return saveExisting(id, attempt + 1);
+        return saveExisting(id, attempt + 1, quiet);
       });
     });
   }
@@ -2045,7 +2088,10 @@
       }
       if (info.updated_at === known) return;
       var who = info.updated_by_email || 'A teammate';
-      var busy = isDrawing() || placingType || selectedId;
+      // Don't swap the map under someone mid-drawing or mid-typing.
+      var typing = document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) &&
+        $('inspector').contains(document.activeElement);
+      var busy = isDrawing() || placingType || typing;
       if (cloudDirty() || busy || !hasBase()) {
         if (lastRemoteNote !== info.updated_at) {
           lastRemoteNote = info.updated_at;
@@ -2159,6 +2205,54 @@
   function autosave() {
     if (viewMode) return;
     try { localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(buildDocument())); } catch (e) { /* storage unavailable */ }
+    scheduleCloudAutosave();
+  }
+
+  // ------------------------------------------------- cloud auto-save
+  // A cloud map saves itself a few seconds after the last change. Saves merge
+  // with teammates' changes, so nobody's work is overwritten.
+
+  var cloudAutoTimer = null, cloudSaving = null, cloudAutoPaused = false;
+
+  function cloudAutoOn() {
+    try { return localStorage.getItem(CLOUD_AUTO_KEY) !== 'off'; } catch (e) { return true; }
+  }
+
+  function setCloudAuto(on) {
+    try { localStorage.setItem(CLOUD_AUTO_KEY, on ? 'on' : 'off'); } catch (e) { /* storage unavailable */ }
+    cloudAutoPaused = false;
+    renderCloudAutoItem();
+    renderCloudStatus();
+    if (on) scheduleCloudAutosave(0);
+  }
+
+  function renderCloudAutoItem() {
+    var el = $('cloud-auto-item');
+    if (el) el.textContent = 'Auto-save to cloud: ' + (cloudAutoOn() ? 'On' : 'Off');
+  }
+
+  function cloudAutoReady() {
+    return cloudAutoOn() && !cloudAutoPaused && !viewMode && !!state.cloud && !!state.cloud.id &&
+      SMC.cloud.available() && SMC.cloud.isStaff();
+  }
+
+  function scheduleCloudAutosave(delay) {
+    clearTimeout(cloudAutoTimer);
+    if (!cloudAutoReady()) return;
+    cloudAutoTimer = setTimeout(runCloudAutosave, delay === undefined ? CLOUD_AUTO_DELAY : delay);
+  }
+
+  function runCloudAutosave() {
+    if (!cloudAutoReady() || !cloudDirty()) return;
+    // Wait until a line or area is finished, or an item is placed.
+    if (isDrawing() || placingType || cloudSaving) { scheduleCloudAutosave(); return; }
+    saveToCloud(false, true).catch(function () { /* reported in the status bar */ });
+  }
+
+  function onBeforeUnload(e) {
+    if (viewMode || !cloudDirty()) return;
+    e.preventDefault();
+    e.returnValue = '';
   }
 
   function loadAutosave() {
@@ -2254,6 +2348,7 @@
       if (action === 'open') openCloudList();
       if (action === 'save') saveToCloud(false).catch(function () {});
       if (action === 'saveas') saveToCloud(true).catch(function () {});
+      if (action === 'auto') setCloudAuto(!cloudAutoOn());
     });
     $('signin-form').addEventListener('submit', onSignInSubmit);
     $('signin-form').addEventListener('click', function (e) {
@@ -2365,6 +2460,9 @@
       SMC.cloud.onChange(function (user, member) { if (user && member) checkForNewerCloud(); });
       SMC.cloud.init();
       setInterval(checkForNewerCloud, 60000);
+      SMC.cloud.onChange(function () { renderCloudAutoItem(); scheduleCloudAutosave(); });
+      window.addEventListener('beforeunload', onBeforeUnload);
+      renderCloudAutoItem();
       document.addEventListener('visibilitychange', function () { if (!document.hidden) checkForNewerCloud(); });
     }
     renderCloudMenu(null);
