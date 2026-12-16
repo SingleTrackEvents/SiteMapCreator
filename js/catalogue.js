@@ -15,6 +15,8 @@ window.SMC = window.SMC || {};
 SMC.ICONS = {
   bolt: '<path d="M13.5 2 5 13.5h6L9.5 22 19 9.5h-6.2z"/>',
   // A toilet seen side on: cistern, seat and bowl on its pedestal.
+  // A U-turn arrow.
+  uturn: '<path d="M7 21V9.5a5 5 0 0 1 10 0V13h2.8L15.5 18.5 11.2 13H14V9.5a2 2 0 0 0-4 0V21z"/>',
   toilet: '<rect x="4" y="2.5" width="6.5" height="9" rx="1.2"/><path d="M3 12.5h18v.8c0 3.6-2.6 6.1-6.2 6.5l.7 2.7H8.2l1-3.1C5.5 18.6 3 16.2 3 13.3z"/>'
 };
 
@@ -96,6 +98,7 @@ SMC.TYPES = [
   { id: 'bollard', name: 'Bollard', category: 'access', kind: 'point', color: '#37474f', glyph: 'BL' },
   { id: 'traffic-control', name: 'Traffic controller', category: 'access', kind: 'point', color: '#ef6c00', glyph: 'TC' },
   { id: 'shuttle', name: 'Shuttle / bus stop', category: 'access', kind: 'point', color: '#1e88e5', glyph: 'BUS' },
+  { id: 'bus-turn', name: 'Bus turnaround', category: 'access', kind: 'point', color: '#0d47a1', glyph: 'U', icon: 'uturn' },
   { id: 'parking-point', name: 'Parking entry', category: 'access', kind: 'point', color: '#1e88e5', glyph: 'P' },
 
   // Other: catch-alls, mostly for things brought in from Google My Maps

@@ -220,6 +220,7 @@ SMC.kml = (function () {
     [/power ?(point|outlet|supply)|\boutlet\b|\bgpo\b/, 'power'],
     [/bollard/, 'bollard'],
     [/traffic/, 'traffic-control'],
+    [/turn ?around|turning (circle|area|point)/, 'bus-turn'],
     [/\bbus\b|shuttle/, 'shuttle'],
     [/parking|car ?park/, 'parking-point'],
     [/\bgate\b/, 'gate'],
