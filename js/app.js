@@ -1287,8 +1287,7 @@
     var sub = [m.subtitle, m.venue, m.date ? formatDate(m.date) : ''].filter(Boolean);
     $('pp-sub').innerHTML = sub.map(esc).join('<br>');
     $('pp-legend').innerHTML = legendHtml();
-    $('pp-exits').innerHTML = exitsHtml();
-    $('pp-exits-wrap').style.display = $('pp-exits').innerHTML ? '' : 'none';
+    renderExits();
     $('pp-notes').textContent = m.notes || '';
     $('pp-notes-wrap').style.display = m.notes ? '' : 'none';
     $('pp-north').innerHTML =
@@ -1314,18 +1313,24 @@
   }
 
   // Exits and their widths, as a POPE / permit site plan asks for.
+  // Only the exits inside the printed frame are listed.
   function exitsHtml() {
     if (state.hidden.safety) return '';
-    var exits = state.items.filter(function (i) { return TYPES[i.type].showWidth; });
+    var bounds = printMode ? map.getBounds() : null;
+    var exits = state.items.filter(function (i) {
+      return TYPES[i.type].showWidth && (!bounds || inPrintFrame(i, bounds));
+    });
     if (!exits.length) return '';
-    var total = 0;
     var rows = exits.map(function (i, n) {
       var w = geo.lineLength(i.latlngs);
-      total += w;
       return '<tr><td>' + esc(i.label || 'Exit ' + (n + 1)) + '</td><td>' + w.toFixed(1) + ' m</td></tr>';
     }).join('');
-    return '<table class="pp-exits">' + rows +
-      (exits.length > 1 ? '<tr class="tot"><td>Total exit width</td><td>' + total.toFixed(1) + ' m</td></tr>' : '') + '</table>';
+    return '<table class="pp-exits">' + rows + '</table>';
+  }
+
+  function renderExits() {
+    $('pp-exits').innerHTML = exitsHtml();
+    $('pp-exits-wrap').style.display = $('pp-exits').innerHTML ? '' : 'none';
   }
 
   // One legend row per type (and per custom colour), counting what is
@@ -1445,6 +1450,7 @@
     }
     $('pp-legend').innerHTML = legendHtml();
     $('pp-legend-wrap').style.display = $('pp-legend').innerHTML ? '' : 'none';
+    renderExits();
     renderKey();
     // The key strip can change the map's size; keep the same centre and zoom.
     var c = map.getCenter(), z = map.getZoom();
@@ -1457,6 +1463,7 @@
         printNumbers = again;
         renderAll();
         $('pp-legend').innerHTML = legendHtml();
+        renderExits();
         renderKey();
       }
     }

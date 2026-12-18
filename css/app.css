@@ -371,7 +371,6 @@ body.print-mode #page-panel {
 .pp-exits { border-collapse: collapse; width: 100%; font-size: 11px; }
 .pp-exits td { padding: 2px 0; border-bottom: 1px solid #ddd; }
 .pp-exits td + td { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.pp-exits .tot td { font-weight: 700; border-bottom: 0; border-top: 1.5px solid #111; }
 
 .pp-title { font-size: 22px; font-weight: 800; line-height: 1.15; }
 #page.a4 .pp-title { font-size: 18px; }
